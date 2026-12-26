@@ -1,0 +1,71 @@
+{
+  "source_repo": "~/.agency-agents",
+  "skills_dir": "~/.gemini/config/skills",
+  "opencode_agents_dir": "~/.config/opencode/agents",
+  "defaults": {
+    "model": "inherit",
+    "commandExecutionPolicy": "sandbox",
+    "subagent": true,
+    "mainAgent": false
+  },
+  "profiles": {
+    "audit": [
+      "read_file",
+      "run_command",
+      "manage_task",
+      "search_web",
+      "send_message"
+    ],
+    "full": [
+      "read_file",
+      "edit_file",
+      "write_file",
+      "run_command",
+      "manage_task",
+      "search_web",
+      "send_message"
+    ]
+  },
+  "agents": [
+    {
+      "source": "engineering/engineering-code-reviewer.md",
+      "profile": "audit"
+    },
+    {
+      "source": "engineering/engineering-codebase-onboarding-engineer.md",
+      "profile": "audit"
+    },
+    {
+      "source": "engineering/engineering-software-architect.md",
+      "profile": "audit"
+    },
+    {
+      "source": "security/security-appsec-engineer.md",
+      "profile": "audit"
+    },
+    {
+      "source": "engineering/engineering-backend-architect.md",
+      "profile": "full"
+    },
+    {
+      "source": "engineering/engineering-database-optimizer.md",
+      "profile": "full"
+    },
+    {
+      "source": "engineering/engineering-devops-automator.md",
+      "profile": "full"
+    },
+    {
+      "source": "engineering/engineering-sre.md",
+      "profile": "full"
+    },
+    {
+      "source": "engineering/engineering-technical-writer.md",
+      "profile": "full"
+    },
+    {
+      "source": "testing/testing-performance-benchmarker.md",
+      "profile": "full"
+    }
+  ]
+}

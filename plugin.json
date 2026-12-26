@@ -1,0 +1,18 @@
+{
+  "name": "agency-agents",
+  "displayName": "Agency Agents",
+  "description": "Curated engineering, security, and testing subagents synced from msitarzewski/agency-agents as native Antigravity subagents, with a cross-platform sync CLI and /agency-sync command.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Kirill Vnukov",
+    "url": "https://github.com/Vnuchoke"
+  },
+  "homepage": "https://github.com/Vnuchoke/antigravity-agency-agents",
+  "repository": "https://github.com/Vnuchoke/antigravity-agency-agents",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Use engineering-code-reviewer to review my current branch",
+    "Delegate a security audit of the auth flow to security-appsec-engineer",
+    "/agency-sync list divisions"
+  ]
+}
