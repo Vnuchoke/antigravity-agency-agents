@@ -6,24 +6,76 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+lerna-debug.log*
 .pnpm-debug.log*
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+*.pid
+*.seed
+*.pid.lock
 *.tsbuildinfo
 .npm/
 .eslintcache
+.cache/
+.parcel-cache/
+.nyc_output/
+.node_repl_history
+.yarn-integrity
 coverage/
 *.lcov
 *.tgz
 
-# Python
+# Python / PyDev
 __pycache__/
 *.py[cod]
 *$py.class
+*.so
+build/
+develop-eggs/
+eggs/
+.eggs/
+sdist/
+wheels/
+*.egg-info/
+*.egg
+.installed.cfg
+pip-log.txt
+pip-delete-this-directory.txt
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
 .pytest_cache/
 .mypy_cache/
+.dmypy.json
+dmypy.json
 .ruff_cache/
+.pyre/
+.pytype/
 .venv/
 venv/
-*.egg-info/
+env/
+ENV/
+env.bak/
+venv.bak/
+.pydevproject
+
+# PowerShell
+*.zip
+*.dll
+
+# Zsh
+*.zwc
+*.zwc.old
+*zcompdump*
+.zsh_history
+.zsh_sessions
+.zcalc_history
+.directory_history
 
 # Environment & secrets
 .env
@@ -38,10 +90,14 @@ venv/
 *.swo
 *~
 
-# OS
+# OS (macOS, Windows, Linux)
 .DS_Store
 Thumbs.db
 Desktop.ini
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
 
 # Git merge & backup files
 *.orig
@@ -49,9 +105,15 @@ Desktop.ini
 *.BASE.*
 *.LOCAL.*
 *.REMOTE.*
+*_BACKUP_*.txt
+*_BASE_*.txt
+*_LOCAL_*.txt
+*_REMOTE_*.txt
 
 # JetBrains IDEs
 .idea/
+.idea_modules/
+cmake-build-*/
 *.iml
 *.iws
 *.ipr
@@ -64,7 +126,9 @@ Desktop.ini
 
 # Visual Studio
 .vs/
+*.rsuser
 *.suo
 *.user
 *.userosscache
+*.userprefs
 *.sln.docstates
