@@ -533,6 +533,16 @@ class RepoIntegrityTests(unittest.TestCase):
         self.assertNotIn("/*__INLINE_CSS__*/", html)
         self.assertNotIn("/*__INLINE_JS__*/", html)
 
+    def test_rules_agents_md_is_valid(self) -> None:
+        rule_path = REPO_ROOT / "rules" / "AGENTS.md"
+        self.assertTrue(rule_path.is_file())
+        raw = rule_path.read_bytes()
+        self.assertTrue(0 < len(raw) < 2048)
+        self.assertNotIn(b"\r", raw)
+        text = raw.decode("utf-8")
+        self.assertFalse(text.startswith("---"), "plugin rules/AGENTS.md should be plain markdown without frontmatter")
+        self.assertTrue(bool(text.strip()))
+
 
 if __name__ == "__main__":
     unittest.main()
