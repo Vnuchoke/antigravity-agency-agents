@@ -1,10 +1,70 @@
+# Note: dist/ (dist/server.mjs, dist/app.html) is intentionally tracked
+# so prebuilt MCP App bundles work immediately after clone or install.
+
+# Node / TypeScript
 node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.tsbuildinfo
+.npm/
+.eslintcache
+coverage/
+*.lcov
+*.tgz
+
+# Python
 __pycache__/
 *.py[cod]
+*$py.class
 .pytest_cache/
-.DS_Store
-Thumbs.db
-*.log
-*.tmp
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Environment & secrets
 .env
 .env.*
+!.env.example
+
+# Logs & temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Git merge & backup files
+*.orig
+*.BACKUP.*
+*.BASE.*
+*.LOCAL.*
+*.REMOTE.*
+
+# JetBrains IDEs
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Visual Studio Code
+.vscode/
+.history/
+*.code-workspace
+*.vsix
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
