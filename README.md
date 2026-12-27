@@ -6,6 +6,12 @@ An Antigravity plugin that packages curated roles from [msitarzewski/agency-agen
 
 ## Features
 
+- **Agency Agents side panel (`aux_pane` MCP App):**
+  - Browse all active subagents with quick `audit` / `full` profile toggling
+  - Search and filter all 18 divisions and 284 catalog roles, with 1-click **Add** / **Remove**
+  - **Sync** (`↻`) and **Update** (`↓`) upstream catalog right from the header (or **Fetch Catalog** when offline)
+  - **Attach to chat** (`+ Attach`) to drop a subagent pill onto your next message, and **Open** (`📄`) to preview its generated `.md` prompt
+  - Follows Antigravity's light/dark theme tokens and auto-selects English or Russian UI based on host locale
 - **Native Antigravity subagents (not 284 skills):** Only short `name` and `description` entries are exposed to the main agent; full prompts load inside the delegated subagent context.
 - **10 curated starter roles ready out of the box:** Pre-synced engineering, security, and testing roles are committed in `agents/`, so the plugin works immediately without cloning upstream.
 - **`/agency-sync` slash command:** List divisions/agents, add or remove roles, preview changes, and pull updates right from any chat.
@@ -94,6 +100,13 @@ Antigravity automatically discovers global plugins. If newly installed or synced
 Subagent filenames and frontmatter `name` values use the exact division-prefixed source file stem without any `agency-` prefix. Collisions with Antigravity built-ins (`self`, `research`, `browser`, `image-generator`) are rejected.
 
 ## Usage
+
+### Side panel (`Agency Agents`)
+
+1. Open any conversation in the Antigravity App.
+2. Click **`+`** in the right-hand side panel and select **Agency Agents**.
+3. Use the **Active** tab to toggle `audit`/`full` profiles, attach a subagent to your next message, preview its `.md` file, or remove it.
+4. Use the **Catalog** tab to search/filter all 18 divisions (or fetch the ~4 MB catalog on first use) and add roles in one click.
 
 ### Slash command (`/agency-sync`)
 
@@ -186,11 +199,19 @@ By default, `sync.py` **never** deletes anything in `~/.gemini/config/skills/`. 
 ## Development & Testing
 
 ```bash
+npm ci
+npm run typecheck
+npm run build
 python -m py_compile sync.py
 python -m unittest discover -s tests -v
 ```
 
-`tests/test_sync.py` validates frontmatter parsing, identifier resolution, tool mapping, empty tool rendering, built-in collision guards, atomic config preservation on failure, safe project pruning, and repository/manifest integrity.
+`scripts/build.mjs` bundles:
+
+- `src/server.ts` → `dist/server.mjs` (Node.js ESM MCP server)
+- `src/ui/app.ts` + `src/ui/styles.css` + `src/ui/index.html` → `dist/app.html` (single self-contained HTML document for the MCP App iframe CSP)
+
+`tests/test_sync.py` validates frontmatter parsing, identifier resolution, tool mapping, empty tool rendering, built-in collision guards, atomic config preservation on failure, safe project pruning, auto-fetch/ZIP extraction, MCP bundle integrity, and repository/manifest integrity.
 
 ## Credits & License
 

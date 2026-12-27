@@ -518,6 +518,21 @@ class RepoIntegrityTests(unittest.TestCase):
         self.assertEqual(fields.get("name"), "agency-sync")
         self.assertTrue(bool(str(fields.get("description", "")).strip()))
 
+    def test_mcp_app_bundle_and_config_exist(self) -> None:
+        mcp_cfg = json.loads((REPO_ROOT / "mcp_config.json").read_text(encoding="utf-8"))
+        manager = mcp_cfg.get("mcpServers", {}).get("manager")
+        self.assertIsInstance(manager, dict)
+        self.assertEqual(manager.get("command"), "node")
+        self.assertIn("${PLUGIN_ROOT}/dist/server.mjs", manager.get("args", []))
+
+        server_mjs = REPO_ROOT / "dist" / "server.mjs"
+        app_html = REPO_ROOT / "dist" / "app.html"
+        self.assertTrue(server_mjs.is_file() and server_mjs.stat().st_size > 0)
+        self.assertTrue(app_html.is_file() and app_html.stat().st_size > 0)
+        html = app_html.read_text(encoding="utf-8")
+        self.assertNotIn("/*__INLINE_CSS__*/", html)
+        self.assertNotIn("/*__INLINE_JS__*/", html)
+
 
 if __name__ == "__main__":
     unittest.main()

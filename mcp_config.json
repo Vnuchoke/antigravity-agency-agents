@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "manager": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/dist/server.mjs",
+        "--plugin-root=${PLUGIN_ROOT}"
+      ],
+      "timeoutSeconds": 180
+    }
+  }
+}

@@ -12,6 +12,9 @@ Manage native Antigravity subagents packaged by the `agency-agents` plugin using
 its cross-platform sync CLI (`sync.ps1` on Windows, `sync.sh` or `python3 sync.py`
 on macOS/Linux).
 
+> **Visual UI:** Users can also manage roles from the right-hand **Agency Agents**
+> side panel (`+` → **Agency Agents**, or by calling `agency-agents_manager/open_agency_agents`).
+
 ## 1. Locate the plugin directory
 
 Check in order:

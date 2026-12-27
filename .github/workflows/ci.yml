@@ -15,9 +15,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Typecheck and build MCP App UI
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: Verify MCP App bundles exist
+        shell: bash
+        run: test -f dist/server.mjs && test -f dist/app.html
 
       - name: Compile check sync.py
         run: python -m py_compile sync.py
