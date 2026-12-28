@@ -1,5 +1,10 @@
-# Note: dist/ (dist/server.mjs, dist/app.html) is intentionally tracked
-# so prebuilt MCP App bundles work immediately after clone or install.
+# Note: dist/ (dist/server.mjs, dist/app.html, dist/usage-hook.mjs) is
+# intentionally tracked so prebuilt MCP App and hook bundles work immediately
+# after clone or install.
+
+# Local plugin state & sync lock
+.data/
+.agency-sync.lock
 
 # Node / TypeScript
 node_modules/

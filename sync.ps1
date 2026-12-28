@@ -10,6 +10,16 @@ if (-not (Test-Path -LiteralPath $syncPy -PathType Leaf)) {
     exit 1
 }
 
+$env:PYTHONUTF8 = '1'
+$env:PYTHONIOENCODING = 'utf-8'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+try {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+}
+catch {
+    # Ignore console hosts that do not permit changing OutputEncoding.
+}
+
 function Test-PythonRunner {
     param(
         [Parameter(Mandatory = $true)]
@@ -69,6 +79,7 @@ function Resolve-AppCommand {
 $miseCmd = Resolve-AppCommand -Name 'mise'
 if ($miseCmd) {
     foreach ($prefix in @(
+        @('exec', '--', 'python3'),
         @('exec', '--', 'python'),
         @('exec', 'python', '--', 'python')
     )) {

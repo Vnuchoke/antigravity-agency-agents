@@ -11,12 +11,17 @@ live under `rules/`).
 
 ## Build & Verification
 
-- After editing anything under `src/` or `scripts/build.mjs`:
+- After editing anything under `src/`, `hooks.json`, or `scripts/build.mjs`:
   ```bash
   npm run typecheck
+  npm test
   npm run build
   ```
-  Always commit the regenerated `dist/server.mjs` and `dist/app.html` bundles.
+  `npm run typecheck` validates both `tsconfig.server.json` (Node, no DOM) and
+  `tsconfig.ui.json` (DOM, no Node). `npm test` runs both backend
+  (`tests/ts/*.test.ts`) and UI (`tests/ui/*.test.ts`) suites via `node --test`.
+  Always commit the regenerated `dist/server.mjs`, `dist/app.html`, and
+  `dist/usage-hook.mjs` bundles — CI enforces `git diff --exit-code -- dist/`.
   Prebuilt `dist/` artifacts are tracked so the plugin works immediately after
   `git clone`, ZIP extraction, or `agy plugin install`.
 - Verify the sync CLI and integrity tests:
@@ -26,7 +31,7 @@ live under `rules/`).
   ```
   Keep `sync.sh` executable (`chmod +x sync.sh`) with LF line endings and valid
   shell syntax (`bash -n sync.sh` on Linux/WSL), and keep `sync.ps1` valid
-  PowerShell syntax.
+  PowerShell syntax with LF line endings.
 - Validate the plugin manifest and components before committing:
   ```bash
   agy plugin validate .

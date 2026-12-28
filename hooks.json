@@ -1,0 +1,16 @@
+{
+  "agency-agents-usage": {
+    "PostToolUse": [
+      {
+        "matcher": "invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node dist/usage-hook.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

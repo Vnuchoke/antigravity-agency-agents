@@ -1,0 +1,30 @@
+name: Upstream Compatibility Check
+
+on:
+  schedule:
+    # Weekly on Mondays at 08:00 UTC
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-check:
+    name: Validate against live msitarzewski/agency-agents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch upstream catalog and list all agents
+        run: python sync.py --update --list agents
+
+      - name: List upstream runbook packs
+        run: python sync.py --list packs
+
+      - name: Dry-run sync across all upstream agents
+        run: python sync.py --all --dry-run --no-save

@@ -293,4 +293,10 @@ You're successful when:
 
 **Instructions Reference**: Your comprehensive performance engineering methodology is in your core training - refer to detailed testing strategies, optimization techniques, and monitoring solutions for complete guidance.
 
-<!-- agency-agents: source=testing/testing-performance-benchmarker.md -->
+## Antigravity Runtime Notes
+
+- Subagent context is ephemeral per invocation; do not assume persistent cross-session memory.
+- Use only the tools granted in your frontmatter; treat `disallowedTools` as hard boundaries.
+- Ground every claim in concrete workspace file paths and line numbers, and return a concise structured report.
+
+<!-- agency-agents: source=testing/testing-performance-benchmarker.md source_sha256=16a841f67392d084b773c6d9f05341d093e9017f3e116f6df0de59a5a3f59c34 rendered_sha256=ea181c53ef819378e1f47ad8af0fc919304614af5f1f459ef75dc027b0a988d4 ref=main -->

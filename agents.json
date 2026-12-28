@@ -6,25 +6,50 @@
     "model": "inherit",
     "commandExecutionPolicy": "sandbox",
     "subagent": true,
-    "mainAgent": false
+    "mainAgent": false,
+    "adapter": true
   },
   "profiles": {
-    "audit": [
-      "read_file",
-      "run_command",
-      "manage_task",
-      "search_web",
-      "send_message"
-    ],
-    "full": [
-      "read_file",
-      "edit_file",
-      "write_file",
-      "run_command",
-      "manage_task",
-      "search_web",
-      "send_message"
-    ]
+    "readonly": {
+      "tools": [
+        "read_file",
+        "search_web",
+        "send_message"
+      ],
+      "disallowedTools": [
+        "edit_file",
+        "write_file",
+        "run_command"
+      ],
+      "commandExecutionPolicy": "sandbox"
+    },
+    "audit": {
+      "tools": [
+        "read_file",
+        "run_command",
+        "manage_task",
+        "search_web",
+        "send_message"
+      ],
+      "disallowedTools": [
+        "edit_file",
+        "write_file"
+      ],
+      "commandExecutionPolicy": "sandbox"
+    },
+    "full": {
+      "tools": [
+        "read_file",
+        "edit_file",
+        "write_file",
+        "run_command",
+        "manage_task",
+        "search_web",
+        "send_message"
+      ],
+      "disallowedTools": [],
+      "commandExecutionPolicy": "sandbox"
+    }
   },
   "agents": [
     {
@@ -33,7 +58,7 @@
     },
     {
       "source": "engineering/engineering-codebase-onboarding-engineer.md",
-      "profile": "audit"
+      "profile": "readonly"
     },
     {
       "source": "engineering/engineering-software-architect.md",

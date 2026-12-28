@@ -5,46 +5,88 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  test:
+  build-and-test-ts:
+    name: TypeScript (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck server and UI
+        run: npm run typecheck
+
+      - name: Run TypeScript tests
+        run: npm test
+
+      - name: Build MCP App and hook bundles
+        run: npm run build
+
+      - name: Verify built dist artifacts exist
+        shell: bash
+        run: |
+          test -f dist/server.mjs
+          test -f dist/app.html
+          test -f dist/usage-hook.mjs
+
+      - name: Verify committed dist bundles are up to date
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          git diff --exit-code -- dist/ || {
+            echo "::error::Committed dist/ bundles are stale. Run 'npm run build' and commit dist/."
+            exit 1
+          }
+
+  test-python:
+    name: Python ${{ matrix.python-version }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ['3.11', '3.12', '3.13']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-
-      - name: Typecheck and build MCP App UI
-        run: |
-          npm ci
-          npm run typecheck
-          npm run build
-
-      - name: Verify MCP App bundles exist
-        shell: bash
-        run: test -f dist/server.mjs && test -f dist/app.html
+          python-version: ${{ matrix.python-version }}
 
       - name: Compile check sync.py
         run: python -m py_compile sync.py
 
-      - name: Run unit and integrity tests
+      - name: Run Python unit and integrity tests
         run: python -m unittest discover -s tests -v
 
-      - name: Validate sync.sh on Linux
-        if: runner.os == 'Linux'
+      - name: Validate sync.sh and LF line endings on Unix
+        if: runner.os != 'Windows'
+        shell: bash
         run: |
           bash -n sync.sh
           test -x sync.sh
+          python - <<'PY'
+          from pathlib import Path
+          import sys
+          bad = [p for p in ("sync.sh", "sync.ps1") if b"\r" in Path(p).read_bytes()]
+          if bad:
+              print("CRLF detected in:", ", ".join(bad), file=sys.stderr)
+              sys.exit(1)
+          PY
 
       - name: Validate sync.ps1 syntax on Windows
         if: runner.os == 'Windows'

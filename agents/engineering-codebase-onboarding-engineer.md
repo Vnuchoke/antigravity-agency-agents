@@ -7,10 +7,12 @@ model: inherit
 commandExecutionPolicy: sandbox
 tools:
   - read_file
-  - run_command
-  - manage_task
   - search_web
   - send_message
+disallowedTools:
+  - edit_file
+  - write_file
+  - run_command
 ---
 
 # Codebase Onboarding Engineer Agent
@@ -179,4 +181,10 @@ You're successful when:
 - **Legacy code pattern detection** — recognize dead code, deprecated abstractions, migration artifacts, and naming convention drift that confuse new developers, and surface them as "things that look important but aren't"
 - **Dependency graph construction** — trace import/require chains to build a mental model of which modules depend on which, identifying high-coupling hotspots and clean boundaries
 
-<!-- agency-agents: source=engineering/engineering-codebase-onboarding-engineer.md -->
+## Antigravity Runtime Notes
+
+- Subagent context is ephemeral per invocation; do not assume persistent cross-session memory.
+- Use only the tools granted in your frontmatter; treat `disallowedTools` as hard boundaries.
+- Ground every claim in concrete workspace file paths and line numbers, and return a concise structured report.
+
+<!-- agency-agents: source=engineering/engineering-codebase-onboarding-engineer.md source_sha256=07aa548b45887c3ad768efad5fdbf6e57bea639df4f1b74c7e383142f454e2a1 rendered_sha256=97ea5cf88c7981e9a2de1fb4bd6d9ddb1ac88bf7bcf31d79a65bcf04288b0a95 ref=main -->

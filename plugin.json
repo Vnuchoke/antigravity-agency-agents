@@ -2,7 +2,7 @@
   "name": "agency-agents",
   "displayName": "Agency Agents",
   "description": "Curated engineering, security, and testing subagents synced from msitarzewski/agency-agents, with the Agency Agents side panel UI, cross-platform sync CLI, and /agency-sync command.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": {
     "name": "Kirill Vnukov",
     "url": "https://github.com/Vnuchoke"

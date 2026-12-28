@@ -6,11 +6,12 @@ import esbuild from 'esbuild';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '..');
 const distDir = resolve(root, 'dist');
+const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf-8'));
 
 mkdirSync(distDir, { recursive: true });
 
 // 1. Bundle MCP server
-await esbuild.build({
+const serverResult = await esbuild.build({
   entryPoints: [resolve(root, 'src/server.ts')],
   bundle: true,
   platform: 'node',
@@ -20,11 +21,28 @@ await esbuild.build({
   banner: {
     js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
   },
+  define: {
+    __PLUGIN_VERSION__: JSON.stringify(pkg.version || '1.2.0'),
+  },
   sourcemap: false,
-  minify: false,
+  minify: true,
+  metafile: true,
 });
 
-// 2. Bundle browser UI into a single self-contained HTML file
+// 2. Bundle telemetry hook (PostToolUse invoke_subagent)
+const hookResult = await esbuild.build({
+  entryPoints: [resolve(root, 'src/usage-hook.ts')],
+  bundle: true,
+  platform: 'node',
+  target: 'node20',
+  format: 'esm',
+  outfile: resolve(distDir, 'usage-hook.mjs'),
+  sourcemap: false,
+  minify: true,
+  metafile: true,
+});
+
+// 3. Bundle browser UI into a single self-contained HTML file
 const uiResult = await esbuild.build({
   entryPoints: [resolve(root, 'src/ui/app.ts')],
   bundle: true,
@@ -45,5 +63,9 @@ const html = template
 
 writeFileSync(resolve(distDir, 'app.html'), html, 'utf-8');
 
-const sizeKb = (Buffer.byteLength(html, 'utf-8') / 1024).toFixed(1);
-console.log(`Built dist/server.mjs and dist/app.html (${sizeKb} KiB)`);
+const serverKb = (serverResult.metafile.outputs['dist/server.mjs'].bytes / 1024).toFixed(1);
+const hookKb = (hookResult.metafile.outputs['dist/usage-hook.mjs'].bytes / 1024).toFixed(1);
+const htmlKb = (Buffer.byteLength(html, 'utf-8') / 1024).toFixed(1);
+console.log(
+  `Built v${pkg.version}: dist/server.mjs (${serverKb} KiB), dist/usage-hook.mjs (${hookKb} KiB), dist/app.html (${htmlKb} KiB)`,
+);

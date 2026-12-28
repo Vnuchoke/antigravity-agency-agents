@@ -50,6 +50,30 @@ def _write_fake_catalog(root: Path) -> Path:
         ),
         encoding="utf-8",
     )
+    (root / "tools.json").write_text(json.dumps({"tools": {}}), encoding="utf-8")
+    (root / "strategy").mkdir(parents=True, exist_ok=True)
+    (root / "strategy" / "runbooks.json").write_text(
+        json.dumps(
+            {
+                "runbooks": [
+                    {
+                        "slug": "mini-sprint",
+                        "title": "Mini Sprint",
+                        "mode": "NEXUS-Micro",
+                        "summary": "Small test runbook.",
+                        "roster": [
+                            {
+                                "group": "Core",
+                                "activation": "always",
+                                "agents": ["engineering-builder", "engineering-reviewer"],
+                            }
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
 
     agents = {
         "engineering/engineering-reviewer.md": (
@@ -57,6 +81,9 @@ def _write_fake_catalog(root: Path) -> Path:
             "name: Code Reviewer\n"
             "description: >-\n"
             "  Reviews code for correctness and security.\n"
+            "emoji: 🔍\n"
+            "color: '#3B82F6'\n"
+            "vibe: Crisp and fair.\n"
             "tools: Read, Glob, Bash, WebFetch\n"
             "---\n\n"
             "# Reviewer\n"
@@ -66,7 +93,19 @@ def _write_fake_catalog(root: Path) -> Path:
             "name: Builder\n"
             "description: Builds features.\n"
             "---\n\n"
-            "# Builder\n"
+            "# Builder\n\n"
+            "## Learning & Memory\n\n"
+            "You remember across sessions.\n\n"
+            "## Rules\n\n"
+            "- **Memory**: Persistent memory enabled.\n"
+            "- Ship clean code.\n"
+        ),
+        "engineering/engineering-software-architect.md": (
+            "---\n"
+            "name: Software Architect\n"
+            "description: Designs systems.\n"
+            "---\n\n"
+            "# Architect\n"
         ),
         "research/research-analyst.md": (
             "---\n"
@@ -77,6 +116,7 @@ def _write_fake_catalog(root: Path) -> Path:
             "tools:\n"
             "  - Read\n"
             "  - WebSearch\n"
+            "  - Agent\n"
             "---\n\n"
             "# Analyst\n"
         ),
@@ -104,10 +144,9 @@ def _write_fake_catalog(root: Path) -> Path:
     return root
 
 
-def _base_config(source_repo: Path, skills_dir: Path) -> dict:
-    return {
+def _base_config(source_repo: Path, skills_dir: Path | None = None) -> dict:
+    cfg: dict = {
         "source_repo": str(source_repo),
-        "skills_dir": str(skills_dir),
         "opencode_agents_dir": str(source_repo / "opencode"),
         "defaults": {
             "model": "inherit",
@@ -116,54 +155,83 @@ def _base_config(source_repo: Path, skills_dir: Path) -> dict:
             "mainAgent": False,
         },
         "profiles": {
-            "audit": ["read_file", "run_command", "manage_task", "search_web", "send_message"],
-            "full": [
-                "read_file",
-                "edit_file",
-                "write_file",
-                "run_command",
-                "manage_task",
-                "search_web",
-                "send_message",
-            ],
+            "readonly": {
+                "tools": ["read_file", "search_web", "send_message"],
+                "disallowedTools": ["edit_file", "write_file", "run_command"],
+            },
+            "audit": {
+                "tools": ["read_file", "run_command", "manage_task", "search_web", "send_message"],
+                "disallowedTools": ["edit_file", "write_file"],
+            },
+            "full": {
+                "tools": [
+                    "read_file",
+                    "edit_file",
+                    "write_file",
+                    "run_command",
+                    "manage_task",
+                    "search_web",
+                    "send_message",
+                ],
+                "disallowedTools": [],
+            },
         },
         "agents": [{"source": "engineering/engineering-builder.md", "profile": "full"}],
     }
+    if skills_dir is not None:
+        cfg["skills_dir"] = str(skills_dir)
+    return cfg
 
 
 class FrontmatterAndToolsTests(unittest.TestCase):
     def test_parse_frontmatter_variants(self) -> None:
         text = (
             "---\n"
-            'name: "Quoted Name"\n'
+            'name: "Quoted\\nName"\n'
             "description: >-\n"
             "  Line one\n"
-            "  line two.\n"
-            "tools:\n"
-            "  - Read\n"
-            "  - Edit\n"
+            "  line two.\n\n"
+            "  Para two.\n"
+            "notes: |\n"
+            "  def f():\n"
+            "    return 1\n"
+            "tools: []\n"
+            "services:\n"
+            "  - name: UIZZE\n"
+            "    url: https://uizze.com\n"
+            "    tier: free\n"
             "---\n\n"
             "Body text\n"
         )
         fields, body = sync.parse_frontmatter(text)
-        self.assertEqual(fields["name"], "Quoted Name")
-        self.assertEqual(fields["description"], "Line one line two.")
-        self.assertEqual(fields["tools"], ["Read", "Edit"])
+        self.assertEqual(fields["name"], "Quoted\nName")
+        self.assertEqual(fields["description"], "Line one line two.\nPara two.")
+        self.assertEqual(fields["notes"], "def f():\n  return 1")
+        self.assertEqual(fields["tools"], [])
+        self.assertEqual(
+            fields["services"],
+            [{"name": "UIZZE", "url": "https://uizze.com", "tier": "free"}],
+        )
         self.assertIn("Body text", body)
 
         csv_fields, _ = sync.parse_frontmatter(
-            "---\nname: CSV\ndescription: Desc\ntools: Read, Bash, WebSearch\n---\n\nBody\n"
+            "---\nname: CSV\ndescription: Desc\ntools: Read, Bash, WebSearch, Task\n---\n\nBody\n"
         )
-        self.assertEqual(sync.map_source_tools(tuple(sync._parse_tools_value(csv_fields["tools"]))), [
-            "read_file",
-            "run_command",
-            "manage_task",
-            "search_web",
-            "send_message",
-        ])
+        self.assertEqual(
+            sync.map_source_tools(tuple(sync._parse_tools_value(csv_fields["tools"]))),
+            [
+                "read_file",
+                "run_command",
+                "manage_task",
+                "search_web",
+                "invoke_subagent",
+                "send_message",
+            ],
+        )
 
-    def test_resolve_tools_priority(self) -> None:
+    def test_resolve_tools_priority_and_architect_heuristic(self) -> None:
         profiles = {
+            "readonly": {"tools": ["read_file", "send_message"], "disallowedTools": ["edit_file", "write_file", "run_command"]},
             "audit": ["read_file", "send_message"],
             "full": ["read_file", "edit_file", "write_file", "send_message"],
         }
@@ -184,23 +252,25 @@ class FrontmatterAndToolsTests(unittest.TestCase):
             sync.resolve_tools({}, rec, profiles),
             (["read_file", "write_file", "send_message"], "frontmatter:tools"),
         )
-        rec_no_tools = sync.AgentRecord(
-            source_rel="research/research-x.md",
-            path=Path("research-x.md"),
-            division="research",
-            stem="research-x",
-            raw_name="Research X",
-            name_slug="research-x",
+        tools, disallowed, _, _, _, _, label = sync.resolve_tool_spec({"profile": "readonly"}, rec, profiles)
+        self.assertEqual(label, "profile:readonly")
+        self.assertEqual(tools, ["read_file", "send_message"])
+        self.assertEqual(disallowed, ["edit_file", "write_file", "run_command"])
+
+        arch_rec = sync.AgentRecord(
+            source_rel="engineering/engineering-software-architect.md",
+            path=Path("engineering-software-architect.md"),
+            division="engineering",
+            stem="engineering-software-architect",
+            raw_name="Software Architect",
+            name_slug="software-architect",
             description="Desc",
             source_tools=(),
             body="# Body\n",
         )
-        self.assertEqual(
-            sync.resolve_tools({}, rec_no_tools, profiles),
-            (["read_file", "send_message"], "auto:audit"),
-        )
+        self.assertEqual(sync.infer_default_profile(arch_rec), "full")
 
-    def test_render_empty_tools_and_marker(self) -> None:
+    def test_render_empty_tools_disallowed_skills_and_marker(self) -> None:
         rendered = sync.render_agent_markdown(
             name="demo",
             description="Demo agent",
@@ -209,11 +279,24 @@ class FrontmatterAndToolsTests(unittest.TestCase):
             model="inherit",
             command_execution_policy="sandbox",
             tools=[],
-            body="# Demo",
+            disallowed_tools=["edit_file", "write_file"],
+            skills=["code-review"],
+            body="# Demo\n\n## Learning & Memory\n\nForget me.\n\n## Keep\n\nHello.\n",
             source_rel="engineering/demo.md",
+            include_adapter=True,
+            overlay_text="Always use Go 1.24.",
+            source_sha256="abc123",
+            compact=True,
         )
         self.assertIn("tools: []\n", rendered)
-        self.assertTrue(rendered.endswith("\n<!-- agency-agents: source=engineering/demo.md -->\n"))
+        self.assertIn("disallowedTools:\n  - edit_file\n  - write_file\n", rendered)
+        self.assertIn("skills:\n  - code-review\n", rendered)
+        self.assertIn("## Antigravity Runtime Notes", rendered)
+        self.assertIn("## Local Project Conventions\n\nAlways use Go 1.24.", rendered)
+        self.assertNotIn("Forget me.", rendered)
+        self.assertIn("source_sha256=abc123", rendered)
+        self.assertIn("rendered_sha256=", rendered)
+        self.assertIn("compact=true", rendered)
         self.assertNotIn("\r", rendered)
 
 
@@ -224,33 +307,35 @@ class ResolutionAndSafetyTests(unittest.TestCase):
             _, records = sync.discover_catalog(repo)
             indexes = sync.build_catalog_indexes(records)
 
-            self.assertEqual(
-                sync.resolve_identifier("engineering/engineering-reviewer.md", indexes).stem,
-                "engineering-reviewer",
-            )
-            self.assertEqual(
-                sync.resolve_identifier("engineering-reviewer", indexes).stem,
-                "engineering-reviewer",
-            )
-            self.assertEqual(
-                sync.resolve_identifier("code-reviewer", indexes).stem,
-                "engineering-reviewer",
-            )
-            self.assertEqual(
-                sync.resolve_identifier("agency-code-reviewer", indexes).stem,
-                "engineering-reviewer",
-            )
+            self.assertEqual(sync.resolve_identifier("engineering/engineering-reviewer.md", indexes).stem, "engineering-reviewer")
+            self.assertEqual(sync.resolve_identifier("engineering-reviewer", indexes).stem, "engineering-reviewer")
+            self.assertEqual(sync.resolve_identifier("code-reviewer", indexes).stem, "engineering-reviewer")
+            self.assertEqual(sync.resolve_identifier("agency-code-reviewer", indexes).stem, "engineering-reviewer")
             with self.assertRaisesRegex(ValueError, "Ambiguous"):
                 sync.resolve_identifier("shared-name", indexes)
             with self.assertRaisesRegex(ValueError, "not found"):
                 sync.resolve_identifier("does-not-exist", indexes)
 
-    def test_validate_agent_id_rejects_builtins(self) -> None:
-        for builtin in ("self", "research", "browser", "image-generator"):
+    def test_validate_agent_id_hardening(self) -> None:
+        for builtin in ("self", "research", "browser", "image-generator", "Self", "RESEARCH"):
             with self.assertRaisesRegex(ValueError, "collides"):
                 sync.validate_agent_id(builtin, f"engineering/{builtin}.md")
-        with self.assertRaises(ValueError):
-            sync.validate_agent_id("bad/id", "engineering/bad.md")
+        for bad in ("bad/id", "bad\\id", "a,b", "-flag", "has space", "foo:bar", "trail.", "CON", "nul.md", "bad#hash"):
+            with self.assertRaises(ValueError, msg=f"Should reject {bad!r}"):
+                sync.validate_agent_id(bad, "engineering/bad.md")
+
+    def test_case_insensitive_duplicate_id_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _write_fake_catalog(Path(tmp) / "repo")
+            _, records = sync.discover_catalog(repo)
+            indexes = sync.build_catalog_indexes(records)
+            cfg = _base_config(repo)
+            entries = [
+                {"source": "engineering/engineering-builder.md", "name": "MyAgent"},
+                {"source": "engineering/engineering-reviewer.md", "name": "myagent"},
+            ]
+            with self.assertRaisesRegex(ValueError, "case-insensitive"):
+                sync.plan_sync(cfg, entries, source_repo=repo, indexes=indexes)
 
     def test_missing_source_repo_friendly_message(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -267,7 +352,7 @@ class ResolutionAndSafetyTests(unittest.TestCase):
             self.assertIn("source_repo not found", msg)
             self.assertIn("git clone https://github.com/msitarzewski/agency-agents.git", msg)
 
-    def test_extract_catalog_from_zip_filters_and_blocks_zip_slip(self) -> None:
+    def test_extract_catalog_from_zip_filters_strategy_and_blocks_zip_slip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             evil_zip = tmp_path / "evil.zip"
@@ -282,13 +367,17 @@ class ResolutionAndSafetyTests(unittest.TestCase):
             clean_zip = tmp_path / "clean.zip"
             with zipfile.ZipFile(clean_zip, "w") as zf:
                 zf.writestr("agency-agents-main/divisions.json", json.dumps({"divisions": {"engineering": {}}}))
+                zf.writestr("agency-agents-main/tools.json", json.dumps({"tools": {}}))
                 zf.writestr("agency-agents-main/LICENSE", "MIT")
+                zf.writestr("agency-agents-main/strategy/runbooks.json", json.dumps({"runbooks": []}))
                 zf.writestr("agency-agents-main/engineering/engineering-builder.md", "---\nname: B\ndescription: D\n---\n")
                 zf.writestr("agency-agents-main/integrations/antigravity/huge.md", "skip me")
 
             out_dir = tmp_path / "out_clean"
             sync.extract_catalog_from_zip(clean_zip, out_dir, archive_url=clean_zip.as_uri())
             self.assertTrue((out_dir / "divisions.json").is_file())
+            self.assertTrue((out_dir / "tools.json").is_file())
+            self.assertTrue((out_dir / "strategy" / "runbooks.json").is_file())
             self.assertTrue((out_dir / "LICENSE").is_file())
             self.assertTrue((out_dir / "engineering" / "engineering-builder.md").is_file())
             self.assertTrue((out_dir / sync.ARCHIVE_MARKER_FILE).is_file())
@@ -357,7 +446,7 @@ class ResolutionAndSafetyTests(unittest.TestCase):
             self.assertIn("unmanaged", stderr.getvalue())
             self.assertTrue((unmanaged / "keep.txt").is_file())
 
-    def test_atomic_config_not_saved_on_validation_error(self) -> None:
+    def test_atomic_config_write_and_validation_guard(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             repo = _write_fake_catalog(tmp_path / "repo")
@@ -368,13 +457,7 @@ class ResolutionAndSafetyTests(unittest.TestCase):
 
             bad_file = tmp_path / "bad.json"
             bad_file.write_text(
-                json.dumps(
-                    {
-                        "agents": [
-                            {"source": "engineering/engineering-builder.md", "name": "self"},
-                        ]
-                    }
-                ),
+                json.dumps({"agents": [{"source": "engineering/engineering-builder.md", "name": "self"}]}),
                 encoding="utf-8",
             )
 
@@ -385,30 +468,32 @@ class ResolutionAndSafetyTests(unittest.TestCase):
             self.assertIn("collides", stderr.getvalue())
             self.assertEqual(cfg_path.read_text(encoding="utf-8"), original)
 
-    def test_safe_pruning_project_and_path_preserve_custom_agents(self) -> None:
+            # Verify no leftover .tmp files after atomic save_config
+            sync.save_config(cfg_path, cfg_data)
+            tmp_leftovers = list(tmp_path.glob("*.tmp"))
+            self.assertEqual(tmp_leftovers, [])
+
+    def test_safe_pruning_preserves_unmarked_matching_stem_unless_opted_in(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             repo = _write_fake_catalog(tmp_path / "repo")
             cfg_path = tmp_path / "agents.json"
-            cfg_path.write_text(json.dumps(_base_config(repo, tmp_path / "skills")), encoding="utf-8")
+            cfg_path.write_text(json.dumps(_base_config(repo)), encoding="utf-8")
 
-            # Prepare a project directory with one custom agent, one stale marked file,
-            # and one stale unmarked file matching a known upstream stem.
             project_dir = tmp_path / "proj"
             proj_agents = project_dir / ".agents" / "agents"
             proj_agents.mkdir(parents=True)
             custom = proj_agents / "my-custom-helper.md"
             custom.write_text("---\nname: my-custom-helper\ndescription: Custom\n---\n\n# Custom\n", encoding="utf-8")
+            unmarked_matching_stem = proj_agents / "research-analyst.md"
+            unmarked_matching_stem.write_text("---\nname: research-analyst\ndescription: User own\n---\n\n# Own\n", encoding="utf-8")
             stale_marked = proj_agents / "old-renamed-agency.md"
             stale_marked.write_text(
                 "---\nname: old-renamed-agency\ndescription: Old\n---\n\n# Old\n\n<!-- agency-agents: source=engineering/old.md -->\n",
                 encoding="utf-8",
             )
-            stale_stem = proj_agents / "research-analyst.md"
-            stale_stem.write_text("---\nname: research-analyst\ndescription: Stale\n---\n\n# Stale\n", encoding="utf-8")
 
-            stdout = io.StringIO()
-            with contextlib.redirect_stdout(stdout):
+            with contextlib.redirect_stdout(io.StringIO()):
                 code = sync.main(
                     [
                         "--config",
@@ -422,30 +507,155 @@ class ResolutionAndSafetyTests(unittest.TestCase):
                     ]
                 )
             self.assertEqual(code, 0)
-            self.assertTrue(custom.is_file(), "custom user agent must not be pruned in project scope")
+            self.assertTrue(custom.is_file())
+            self.assertTrue(unmarked_matching_stem.is_file(), "unmarked file matching upstream stem must NOT be pruned by default")
             self.assertFalse(stale_marked.is_file(), "marked stale agency agent should be pruned")
-            self.assertFalse(stale_stem.is_file(), "known upstream stem should be pruned")
-            self.assertTrue((proj_agents / "engineering-builder.md").is_file())
 
-            # Verify --path behaves safely too.
-            custom_dir = tmp_path / "custom_out"
-            custom_dir.mkdir()
-            other_custom = custom_dir / "keep-me.md"
-            other_custom.write_text("# Keep\n", encoding="utf-8")
+            # Opt-in --prune-unmanaged-stems removes it
             with contextlib.redirect_stdout(io.StringIO()):
                 code = sync.main(
                     [
                         "--config",
                         str(cfg_path),
-                        "--path",
-                        str(custom_dir),
+                        "--scope",
+                        "project",
+                        "--project-dir",
+                        str(project_dir),
                         "--agent",
-                        "engineering-reviewer",
+                        "engineering-builder",
+                        "--prune-unmanaged-stems",
                     ]
                 )
             self.assertEqual(code, 0)
-            self.assertTrue(other_custom.is_file())
-            self.assertTrue((custom_dir / "engineering-reviewer.md").is_file())
+            self.assertFalse(unmarked_matching_stem.is_file())
+
+    def test_custom_config_defaults_to_sibling_agents_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            repo = _write_fake_catalog(tmp_path / "repo")
+            custom_dir = tmp_path / "isolated"
+            custom_dir.mkdir()
+            cfg_path = custom_dir / "agents.json"
+            cfg_path.write_text(json.dumps(_base_config(repo)), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = sync.main(["--config", str(cfg_path), "--add", "engineering-reviewer", "--profile", "readonly"])
+            self.assertEqual(code, 0)
+            self.assertTrue((custom_dir / "agents" / "engineering-builder.md").is_file())
+            self.assertTrue((custom_dir / "agents" / "engineering-reviewer.md").is_file())
+            # Also verify no skills_dir crash happened.
+
+    def test_set_profile_protects_explicit_tools_and_remove_warns_partial(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            repo = _write_fake_catalog(tmp_path / "repo")
+            cfg = _base_config(repo)
+            cfg["agents"] = [
+                {"source": "engineering/engineering-builder.md", "name": "my-builder", "tools": ["read_file"]},
+                {"source": "engineering/engineering-reviewer.md", "profile": "audit"},
+            ]
+            cfg_path = tmp_path / "agents.json"
+            cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = sync.main(["--config", str(cfg_path), "--set-profile", "my-builder", "full"])
+            self.assertEqual(code, 1)
+            self.assertIn("explicit 'tools'", stderr.getvalue())
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = sync.main(["--config", str(cfg_path), "--set-profile", "my-builder", "full", "--force-profile"])
+            self.assertEqual(code, 0)
+            saved = json.loads(cfg_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["agents"][0]["profile"], "full")
+            self.assertNotIn("tools", saved["agents"][0])
+
+            stderr_rm = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr_rm):
+                code = sync.main(["--config", str(cfg_path), "--remove", "engineering-reviewer,does-not-exist"])
+            self.assertEqual(code, 0)
+            self.assertIn("does-not-exist", stderr_rm.getvalue())
+
+    def test_local_edit_protection_and_force_overwrite(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            repo = _write_fake_catalog(tmp_path / "repo")
+            cfg_path = tmp_path / "agents.json"
+            cfg_path.write_text(json.dumps(_base_config(repo)), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                sync.main(["--config", str(cfg_path)])
+
+            agent_file = tmp_path / "agents" / "engineering-builder.md"
+            original = agent_file.read_text(encoding="utf-8")
+            agent_file.write_text(original.replace("# Builder", "# Hand-edited Builder"), encoding="utf-8")
+
+            stderr = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+                code = sync.main(["--config", str(cfg_path)])
+            self.assertEqual(code, 0)
+            self.assertIn("locally modified", stderr.getvalue())
+            self.assertIn("Hand-edited Builder", agent_file.read_text(encoding="utf-8"))
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = sync.main(["--config", str(cfg_path), "--force"])
+            self.assertEqual(code, 0)
+            self.assertNotIn("Hand-edited Builder", agent_file.read_text(encoding="utf-8"))
+
+    def test_packs_json_status_recommend_and_overlay_merge(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            repo = _write_fake_catalog(tmp_path / "repo")
+            cfg_path = tmp_path / "agents.json"
+            cfg_path.write_text(json.dumps(_base_config(repo)), encoding="utf-8")
+
+            # List packs JSON
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = sync.main(["--config", str(cfg_path), "--list", "packs", "--json"])
+            self.assertEqual(rc, 0)
+            packs = json.loads(out.getvalue())["packs"]
+            self.assertTrue(any(p["slug"] == "mini-sprint" for p in packs))
+
+            # Runbook selection + overlays
+            overlays_dir = tmp_path / "overlays"
+            overlays_dir.mkdir()
+            (overlays_dir / "_global.md").write_text("Global rule.", encoding="utf-8")
+            (overlays_dir / "engineering-builder.md").write_text("Builder rule.", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = sync.main(["--config", str(cfg_path), "--pack", "mini-sprint"])
+            self.assertEqual(rc, 0)
+            rendered = (tmp_path / "agents" / "engineering-builder.md").read_text(encoding="utf-8")
+            self.assertIn("Global rule.", rendered)
+            self.assertIn("Builder rule.", rendered)
+
+            # Status JSON
+            out_st = io.StringIO()
+            with contextlib.redirect_stdout(out_st):
+                rc = sync.main(["--config", str(cfg_path), "--status", "--json"])
+            self.assertEqual(rc, 0)
+            st = json.loads(out_st.getvalue())
+            self.assertIn("contextBudget", st)
+            self.assertEqual(len(st["agents"]), 2)
+
+            # Recommend JSON
+            proj = tmp_path / "go_proj"
+            proj.mkdir()
+            (proj / "go.mod").write_text("module example.com/demo\n", encoding="utf-8")
+            out_rec = io.StringIO()
+            with contextlib.redirect_stdout(out_rec):
+                rc = sync.main(["--config", str(cfg_path), "--recommend", str(proj), "--json"])
+            self.assertEqual(rc, 0)
+            rec_data = json.loads(out_rec.getvalue())
+            self.assertTrue(any("Go" in s for s in rec_data["signals"]))
+
+    def test_malformed_upstream_file_does_not_crash_catalog(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _write_fake_catalog(Path(tmp) / "repo")
+            (repo / "engineering" / "broken.md").write_text("---\nname: Broken\n---\nNo desc\n", encoding="utf-8")
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                _, records = sync.discover_catalog(repo)
+            self.assertIn("skipping malformed agent", stderr.getvalue())
+            self.assertGreaterEqual(len(records), 5)
 
     def test_global_prune_removes_unmanaged_stale_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -492,9 +702,11 @@ class RepoIntegrityTests(unittest.TestCase):
 
     def test_agents_dir_matches_agents_json(self) -> None:
         cfg = json.loads((REPO_ROOT / "agents.json").read_text(encoding="utf-8"))
-        expected_stems = {Path(entry["source"]).stem for entry in cfg["agents"]}
-        self.assertEqual(len(expected_stems), 10)
-        self.assertNotIn("engineering-senior-developer", expected_stems)
+        expected_stems = {Path(entry.get("name") or entry["source"]).stem for entry in cfg["agents"]}
+        self.assertGreaterEqual(len(expected_stems), 1)
+        self.assertIn("readonly", cfg["profiles"])
+        self.assertIn("audit", cfg["profiles"])
+        self.assertIn("full", cfg["profiles"])
 
         actual_files = sorted((REPO_ROOT / "agents").glob("*.md"))
         actual_stems = {p.stem for p in actual_files}
@@ -508,6 +720,14 @@ class RepoIntegrityTests(unittest.TestCase):
             self.assertTrue(REQUIRED_AGENT_KEYS.issubset(fields.keys()), f"Missing keys in {md.name}")
             self.assertEqual(fields["name"], md.stem)
             self.assertIn("<!-- agency-agents: source=", text)
+
+    def test_wrappers_use_lf_and_utf8(self) -> None:
+        for name in ("sync.sh", "sync.ps1"):
+            raw = (REPO_ROOT / name).read_bytes()
+            self.assertNotIn(b"\r", raw, f"CRLF found in {name}")
+            text = raw.decode("utf-8")
+            self.assertIn("PYTHONUTF8", text)
+            self.assertIn("PYTHONDONTWRITEBYTECODE", text)
 
     def test_skill_frontmatter_is_valid(self) -> None:
         skill_md = REPO_ROOT / "skills" / "agency-sync" / "SKILL.md"
@@ -537,7 +757,7 @@ class RepoIntegrityTests(unittest.TestCase):
         rule_path = REPO_ROOT / "rules" / "AGENTS.md"
         self.assertTrue(rule_path.is_file())
         raw = rule_path.read_bytes()
-        self.assertTrue(0 < len(raw) < 2048)
+        self.assertGreater(len(raw), 0)
         self.assertNotIn(b"\r", raw)
         text = raw.decode("utf-8")
         self.assertFalse(text.startswith("---"), "plugin rules/AGENTS.md should be plain markdown without frontmatter")

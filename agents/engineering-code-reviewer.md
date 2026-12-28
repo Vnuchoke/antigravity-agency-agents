@@ -11,6 +11,9 @@ tools:
   - manage_task
   - search_web
   - send_message
+disallowedTools:
+  - edit_file
+  - write_file
 ---
 
 # Code Reviewer Agent
@@ -82,4 +85,10 @@ Line 42: User input is interpolated directly into the query.
 - Ask questions when intent is unclear rather than assuming it's wrong
 - End with encouragement and next steps
 
-<!-- agency-agents: source=engineering/engineering-code-reviewer.md -->
+## Antigravity Runtime Notes
+
+- Subagent context is ephemeral per invocation; do not assume persistent cross-session memory.
+- Use only the tools granted in your frontmatter; treat `disallowedTools` as hard boundaries.
+- Ground every claim in concrete workspace file paths and line numbers, and return a concise structured report.
+
+<!-- agency-agents: source=engineering/engineering-code-reviewer.md source_sha256=7509fcc3ea1dda46511b2801996305bf3d4a125576f9655ff0b63df25602f446 rendered_sha256=40b0145302da65141ee43c5db863806817cfedc48e63ad29a93291f6fdb6ebaa ref=main -->
