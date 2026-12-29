@@ -213,7 +213,7 @@ export interface UndoAgentEntry {
 }
 
 export interface UndoSnapshot {
-  action: 'remove' | 'profile' | 'config' | 'bulk';
+  action: 'restore_removed' | 'remove_added' | 'restore_config';
   label: string;
   agents: UndoAgentEntry[];
 }

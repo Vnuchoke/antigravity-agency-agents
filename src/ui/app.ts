@@ -34,12 +34,12 @@ import {
   runAgentInNewChat,
   syncDocumentLocale,
 } from './api.js';
-import { createActiveTab } from './components/ActiveTab.js';
+import { createActiveTab, type ActiveTabController } from './components/ActiveTab.js';
 import { renderBanners } from './components/Banners.js';
-import { createCatalogTab } from './components/CatalogTab.js';
+import { createCatalogTab, type CatalogTabController } from './components/CatalogTab.js';
 import { renderDiffModal } from './components/DiffModal.js';
 import { renderHeader } from './components/Header.js';
-import { createPacksTab } from './components/PacksTab.js';
+import { createPacksTab, type PacksTabController } from './components/PacksTab.js';
 import { renderPreviewDrawer } from './components/PreviewDrawer.js';
 import { renderToolEditorModal } from './components/ToolEditorModal.js';
 import type { UiActions } from './components/types.js';
@@ -79,18 +79,13 @@ const previewHost = el('div', { class: 'overlay-host', hidden: true });
 const diffHost = el('div', { class: 'overlay-host', hidden: true });
 const editorHost = el('div', { class: 'overlay-host', hidden: true });
 
-stickyChrome.append(headerHost, tabsHost);
-shell.append(stickyChrome, bannersHost, connectHost, mainHost);
+stickyChrome.append(headerHost, tabsHost, bannersHost);
+shell.append(stickyChrome, connectHost, mainHost);
 root.append(shell, previewHost, diffHost, editorHost);
 
-const activeTabCtrl = createActiveTab(actionsProxy());
-const catalogTabCtrl = createCatalogTab(actionsProxy());
-const packsTabCtrl = createPacksTab(actionsProxy());
-mainHost.append(activeTabCtrl.root, catalogTabCtrl.root, packsTabCtrl.root);
-
-function actionsProxy(): UiActions {
-  return actions;
-}
+let activeTabCtrl: ActiveTabController;
+let catalogTabCtrl: CatalogTabController;
+let packsTabCtrl: PacksTabController;
 
 function clearSearchDebounce(): void {
   if (searchDebounceTimer !== null) {
@@ -316,6 +311,11 @@ async function runMutation(
   state.statusMsg = null;
   renderHeader(headerHost, actions);
   renderBanners(bannersHost, actions);
+  if (state.connected && state.panel) {
+    if (state.tab === 'active') activeTabCtrl.update();
+    else if (state.tab === 'catalog') catalogTabCtrl.update();
+    else packsTabCtrl.update();
+  }
 
   try {
     const next = await fn();
@@ -642,9 +642,15 @@ const actions: UiActions = {
     clearUndo();
     const s = getStrings(state.locale);
     await runMutation(s.busyUndo, async () => {
+      if (snap.action === 'remove_added') {
+        const ids = snap.agents.map((e) => e.id);
+        return ids.length === 1
+          ? apiRemoveAgent(ids[0]!)
+          : apiBulkUpdateAgents({ action: 'remove', ids });
+      }
       let latest = state.panel!;
       for (const entry of snap.agents) {
-        if (snap.action === 'remove') {
+        if (snap.action === 'restore_removed') {
           const prof =
             entry.profile === 'readonly' || entry.profile === 'audit' || entry.profile === 'full'
               ? entry.profile
@@ -748,6 +754,11 @@ const actions: UiActions = {
     renderBanners(bannersHost, actions);
   },
 };
+
+activeTabCtrl = createActiveTab(actions);
+catalogTabCtrl = createCatalogTab(actions);
+packsTabCtrl = createPacksTab(actions);
+mainHost.append(activeTabCtrl.root, catalogTabCtrl.root, packsTabCtrl.root);
 
 // Close active modal/drawer with Escape
 document.addEventListener('keydown', (ev) => {

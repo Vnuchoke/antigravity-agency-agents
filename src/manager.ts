@@ -1440,6 +1440,7 @@ export function loadPanelState(opts: {
   const contextBudget = computeContextBudget(activeAgents);
   const packs = buildPacks(cache, activeStems);
   const currentCommit = catalogSource === 'git' ? readGitCommit(sourceRepo) : undefined;
+  const updateAvailable = activeAgents.some((a) => a.drifted);
   const combinedError = opts.error ?? effective.error;
 
   return {
@@ -1455,6 +1456,7 @@ export function loadPanelState(opts: {
     favorites,
     preferences,
     profiles: toProfileSpecs(profiles),
+    updateAvailable,
     ...(currentCommit ? { upstreamCommit: currentCommit } : {}),
     usageTrackingEnabled: true,
     activeAgents,
@@ -2263,7 +2265,7 @@ export async function addAgent(
       if (opts.compact !== undefined) existing.compact = opts.compact;
       return {
         summary: `Updated ${prev.id}`,
-        undo: { action: 'config', label: `Revert ${prev.id}`, agents: [prev] },
+        undo: { action: 'restore_config', label: `Revert ${prev.id}`, agents: [prev] },
       };
     }
     const entry: ConfigEntry = { source };
@@ -2273,7 +2275,7 @@ export async function addAgent(
     const addedId = stripMdExt(source);
     return {
       summary: `Added ${addedId}`,
-      undo: { action: 'remove', label: `Undo add ${addedId}`, agents: [{ id: addedId, source }] },
+      undo: { action: 'remove_added', label: `Undo add ${addedId}`, agents: [{ id: addedId, source }] },
     };
   });
 }
@@ -2295,7 +2297,7 @@ export async function removeAgent(
     entries.splice(idx, 1);
     return {
       summary: `Removed ${removed.id}`,
-      undo: { action: 'remove', label: `Undo remove ${removed.id}`, agents: [removed] },
+      undo: { action: 'restore_removed', label: `Undo remove ${removed.id}`, agents: [removed] },
     };
   });
 }
@@ -2324,7 +2326,7 @@ export async function setAgentProfile(
     delete entry.tools;
     return {
       summary: `Set ${prev.id} to ${profile}`,
-      undo: { action: 'profile', label: `Undo profile change on ${prev.id}`, agents: [prev] },
+      undo: { action: 'restore_config', label: `Undo profile change on ${prev.id}`, agents: [prev] },
     };
   });
 }
@@ -2382,7 +2384,7 @@ export async function setAgentConfig(params: {
     }
     return {
       summary: `Updated config for ${prev.id}`,
-      undo: { action: 'config', label: `Undo config change on ${prev.id}`, agents: [prev] },
+      undo: { action: 'restore_config', label: `Undo config change on ${prev.id}`, agents: [prev] },
     };
   });
 }
@@ -2406,12 +2408,14 @@ export async function bulkUpdateAgents(params: {
     let changed = 0;
 
     if (params.action === 'add') {
+      const addedEntries: UndoAgentEntry[] = [];
+      const modifiedEntries: UndoAgentEntry[] = [];
       for (const rawId of cleanIds) {
         const source = resolveCatalogSourceForId(rawId, cache);
         const existing = entries.find((e) => normalizeRelSource(e.source).toLowerCase() === source.toLowerCase());
         if (existing) {
           if (params.profile && (!Array.isArray(existing.tools) || params.force)) {
-            undoAgents.push(toUndoEntry(existing));
+            modifiedEntries.push(toUndoEntry(existing));
             existing.profile = params.profile;
             delete existing.tools;
             changed += 1;
@@ -2420,13 +2424,31 @@ export async function bulkUpdateAgents(params: {
           const item: ConfigEntry = { source };
           if (params.profile) item.profile = params.profile;
           entries.push(item);
+          addedEntries.push({ id: stripMdExt(source), source });
           changed += 1;
         }
       }
-      return {
-        summary: `Added/updated ${changed} agent(s)`,
-        ...(undoAgents.length ? { undo: { action: 'bulk', label: `Undo bulk add (${undoAgents.length})`, agents: undoAgents } } : {}),
-      };
+      if (addedEntries.length > 0 && modifiedEntries.length === 0) {
+        return {
+          summary: `Added/updated ${changed} agent(s)`,
+          undo: {
+            action: 'remove_added',
+            label: `Undo adding ${addedEntries.length} agent(s)`,
+            agents: addedEntries,
+          },
+        };
+      }
+      if (modifiedEntries.length > 0) {
+        return {
+          summary: `Added/updated ${changed} agent(s)`,
+          undo: {
+            action: 'restore_config',
+            label: `Undo updating ${modifiedEntries.length} agent(s)`,
+            agents: modifiedEntries,
+          },
+        };
+      }
+      return { summary: `Added/updated ${changed} agent(s)` };
     }
 
     if (params.action === 'remove') {
@@ -2441,7 +2463,9 @@ export async function bulkUpdateAgents(params: {
       }
       return {
         summary: `Removed ${changed} agent(s)`,
-        ...(undoAgents.length ? { undo: { action: 'bulk', label: `Undo removing ${changed} agent(s)`, agents: undoAgents } } : {}),
+        ...(undoAgents.length
+          ? { undo: { action: 'restore_removed', label: `Undo removing ${changed} agent(s)`, agents: undoAgents } }
+          : {}),
       };
     }
 
@@ -2460,7 +2484,9 @@ export async function bulkUpdateAgents(params: {
     }
     return {
       summary: `Set ${changed} agent(s) to ${params.profile}`,
-      ...(undoAgents.length ? { undo: { action: 'bulk', label: `Undo bulk profile change (${changed})`, agents: undoAgents } } : {}),
+      ...(undoAgents.length
+        ? { undo: { action: 'restore_config', label: `Undo profile change (${changed})`, agents: undoAgents } }
+        : {}),
     };
   });
 }
@@ -2541,6 +2567,25 @@ export async function saveAgentOverlay(
       if (existsSync(overlayPath)) rmSync(overlayPath, { force: true });
     } else {
       atomicWriteFile(overlayPath, trimmed.endsWith('\n') ? trimmed : trimmed + '\n');
+    }
+    if (preview.isActive) {
+      if (scope === 'workspace' && opts.workspaceRoot) {
+        const tmp = buildConfigForWorkspaceSync(effective.configPath, effective);
+        try {
+          await runSync([
+            '--config',
+            tmp.tempConfigPath,
+            '--scope',
+            'project',
+            '--project-dir',
+            resolve(opts.workspaceRoot),
+          ]);
+        } finally {
+          tmp.cleanup();
+        }
+      } else {
+        await runSync([]);
+      }
     }
     return getAgentPreview(preview.id, scope, opts.workspaceRoot);
   });

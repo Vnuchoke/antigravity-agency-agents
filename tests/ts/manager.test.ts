@@ -373,6 +373,7 @@ describe('manager integration with isolated fixture', () => {
   it('supports add, remove, setAgentConfig, bulkUpdateAgents, and installPack', async () => {
     const added = await addAgent('security-appsec-engineer', 'readonly');
     assert.ok(added.activeAgents.some((a) => a.id === 'security-appsec-engineer' && a.profile === 'readonly'));
+    assert.equal(added.undo?.action, 'remove_added');
 
     const configured = await setAgentConfig({
       id: 'security-appsec-engineer',
@@ -384,16 +385,18 @@ describe('manager integration with isolated fixture', () => {
     assert.equal(sec?.model, 'flash');
     assert.equal(sec?.compact, true);
     assert.deepEqual(sec?.skills, ['code-review']);
+    assert.equal(configured.undo?.action, 'restore_config');
 
     const removed = await removeAgent('security-appsec-engineer');
     assert.ok(!removed.activeAgents.some((a) => a.id === 'security-appsec-engineer'));
-    assert.equal(removed.undo?.action, 'remove');
+    assert.equal(removed.undo?.action, 'restore_removed');
 
     const { packs } = listPacks();
     assert.ok(packs.some((p) => p.slug === 'pr-review-squad' && p.source === 'builtin'));
     assert.ok(packs.some((p) => p.slug === 'tiny-launch' && p.source === 'upstream'));
     const afterPack = await installPack('tiny-launch');
     assert.ok(afterPack.activeAgents.some((a) => a.id === 'security-appsec-engineer'));
+    assert.equal(afterPack.undo?.action, 'remove_added');
 
     const afterBulk = await bulkUpdateAgents({
       action: 'set_profile',

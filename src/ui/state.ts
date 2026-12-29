@@ -206,8 +206,18 @@ export function applyPanelPayload(
 
     // Prune stale selections for removed active agents
     const activeIds = new Set(state.panel.activeAgents.map((a) => a.id));
+    const activeSources = new Set(state.panel.activeAgents.map((a) => a.source.toLowerCase()));
     for (const id of [...state.selectedActiveIds]) {
       if (!activeIds.has(id)) state.selectedActiveIds.delete(id);
+    }
+
+    // Keep recommendation cards' active state in sync after installs/removals
+    if (state.recItems.length > 0) {
+      state.recItems = state.recItems.map((rec) => ({
+        ...rec,
+        isActive:
+          activeIds.has(rec.stem) || activeSources.has(rec.source.toLowerCase()),
+      }));
     }
 
     if (payload.error) {
